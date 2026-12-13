@@ -1,0 +1,95 @@
+:root {
+    font-family: system-ui, sans-serif;
+    color: #14251e;
+    background: #f5f7f4;
+    line-height: 1.5;
+    --accent: #205849;
+    --border: #d5ded7;
+    --muted: #50635a;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+.shell { width: min(70rem, calc(100% - 2rem)); margin-inline: auto; }
+.site-header { background: #fff; border-bottom: 1px solid var(--border); }
+.header-content, .overview-header, .section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+.header-content { min-height: 4rem; }
+.brand { font-weight: 700; }
+main { padding-block: clamp(2rem, 6vw, 4.5rem); }
+h1, h2, p { margin-block: 0; }
+h1 { font-size: clamp(1.9rem, 5vw, 3rem); letter-spacing: -.04em; line-height: 1.12; }
+h2 { font-size: 1.3rem; }
+.context { color: var(--muted); margin-bottom: .5rem; }
+.section-heading { margin: 2.5rem 0 1rem; }
+.section-heading label { display: flex; align-items: center; gap: .65rem; }
+.sign-in {
+    max-width: 27rem;
+    padding: clamp(1.25rem, 5vw, 2rem);
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+}
+#sign-in-help { color: var(--muted); margin-top: .75rem; }
+form { display: grid; gap: 1rem; margin-block: 1.5rem 1rem; }
+#mis-field { display: grid; gap: .4rem; }
+input, select, button, .secondary {
+    font: inherit;
+    min-height: 2.75rem;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    padding: .5rem .75rem;
+}
+input, select { color: inherit; background: #fff; }
+button, summary { cursor: pointer; }
+button { background: var(--accent); color: #fff; font-weight: 650; }
+button:disabled { opacity: .65; cursor: wait; }
+.secondary { display: inline-flex; align-items: center; background: #fff; color: var(--accent); text-decoration: none; font-weight: 650; }
+.text-button { padding-inline: 0; color: var(--accent); border: 0; background: transparent; text-align: left; }
+.semesters { display: grid; gap: .8rem; }
+details { min-width: 0; border: 1px solid var(--border); border-radius: .75rem; background: #fff; }
+summary { padding: 1rem; }
+summary span { float: right; color: var(--muted); }
+.table-scroll { overflow-x: auto; border-top: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; font-size: .94rem; }
+th, td { padding: .65rem .75rem; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { background: #edf4ee; }
+th:nth-child(3), td:nth-child(3) { white-space: normal; min-width: 13rem; }
+.legend { color: var(--muted); font-size: .9rem; padding: .8rem 1rem; }
+#error { color: #842528; margin-bottom: 1rem; }
+.resource-library { margin-top: 2.75rem; }
+.library-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+    gap: .75rem;
+    margin-block: 1rem;
+}
+.library-controls label { display: grid; gap: .35rem; }
+.library-controls input, .library-controls select { min-width: 0; }
+.library-results { display: grid; gap: .8rem; }
+.subject {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+    padding: 1rem;
+}
+.subject h3, .subject h5 { margin-block: 0; }
+.subject h4 { margin-block: 1rem .25rem; }
+.subject p, .resource-list small, #library-status { color: var(--muted); }
+#library-status:not(:empty) { margin-block: .5rem; }
+.resource-list { margin: .25rem 0 .75rem; padding: 0; list-style: none; }
+.resource-list li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .75rem; }
+.resource-link { overflow-wrap: anywhere; }
+#resource-error { color: #842528; margin-bottom: .75rem; }
+#library-editor { margin-bottom: 1rem; }
+#library-editor label { display: grid; gap: .3rem; }
+#library-editor input, #library-editor select { width: 100%; min-width: 0; }
+#resource-editor { border-top: 1px solid var(--border); padding-top: 1rem; }
+.editor-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.editor-actions > label { flex: 1 1 12rem; min-width: 0; }
+#editor-error { color: #842528; }

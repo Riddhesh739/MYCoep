@@ -1,0 +1,255 @@
+#include <drogon/drogon.h>
+
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <regex>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+namespace {
+using namespace drogon;
+using Reply = std::function<void(const HttpResponsePtr&)>;
+constexpr auto profilePath = "/rest/v1/student_profiles";
+
+std::string env(const char* name) {
+    const auto* value = std::getenv(name);
+    return value ? value : "";
+}
+
+HttpResponsePtr jsonResponse(const Json::Value& body, HttpStatusCode status = k200OK) {
+    auto response = HttpResponse::newHttpJsonResponse(body);
+    response->setStatusCode(status);
+    response->addHeader("Cache-Control", "no-store");
+    return response;
+}
+
+HttpResponsePtr errorResponse(HttpStatusCode status, const char* message) {
+    Json::Value body;
+    body["error"] = message;
+    return jsonResponse(body, status);
+}
+
+class StudentApi {
+public:
+    StudentApi(std::string url, std::string key, Json::Value syllabus)
+        : url_(std::move(url)), key_(std::move(key)), syllabus_(std::move(syllabus)) {}
+
+    void handle(const HttpRequestPtr& request, Reply reply) const {
+        const auto authorization = request->getHeader("authorization");
+        if (authorization.compare(0, 7, "Bearer ") != 0 || authorization.size() <= 7) {
+            reply(errorResponse(k401Unauthorized, "Sign in with Google to continue."));
+            return;
+        }
+
+        if (request->method() == Post) {
+            static const std::regex misPattern("^[A-Z0-9-]{3,32}$");
+            const auto body = request->getJsonObject();
+            if (!body || !body->isObject() || !(*body)["mis_id"].isString()
+                || !std::regex_match((*body)["mis_id"].asString(), misPattern)) {
+                reply(errorResponse(k400BadRequest, "Enter a valid MIS ID."));
+                return;
+            }
+            registerProfile(authorization, (*body)["mis_id"].asString(), std::move(reply));
+            return;
+        }
+
+        if (request->path() == "/api/library") {
+            call(authorization, Post, "/rest/v1/rpc/semester_v_library",
+                 Json::Value(Json::objectValue), [reply = std::move(reply)](const HttpResponsePtr& upstream) {
+                if (upstream->statusCode() != k200OK) {
+                    if (upstream->statusCode() == k401Unauthorized || upstream->statusCode() == k403Forbidden) {
+                        reply(upstreamError(upstream));
+                    } else {
+                        reply(errorResponse(k502BadGateway, "Could not load the resource library. Try again shortly."));
+                    }
+                    return;
+                }
+                const auto catalog = upstream->getJsonObject();
+                if (!catalog || catalog->isNull()) {
+                    reply(errorResponse(k403Forbidden, "Complete your MIS ID registration to continue."));
+                    return;
+                }
+                if (!catalog->isObject() || !(*catalog)["subjects"].isArray()) {
+                    reply(errorResponse(k502BadGateway, "Could not load the resource library."));
+                    return;
+                }
+                reply(jsonResponse(*catalog));
+            });
+            return;
+        }
+
+        call(authorization, Get, profilePath, {},
+             [this, reply = std::move(reply), showSyllabus = request->path() == "/api/syllabus"]
+             (const HttpResponsePtr& upstream) {
+            if (upstream->statusCode() != k200OK) {
+                reply(upstreamError(upstream));
+                return;
+            }
+            const auto rows = upstream->getJsonObject();
+            if (!rows || !rows->isArray()) {
+                reply(errorResponse(k502BadGateway, "Could not load your student profile."));
+                return;
+            }
+            if (showSyllabus) {
+                reply(rows->empty()
+                    ? errorResponse(k403Forbidden, "Complete your MIS ID registration to continue.")
+                    : jsonResponse(syllabus_));
+                return;
+            }
+            Json::Value profile;
+            if (!rows->empty()) profile["mis_id"] = (*rows)[0]["mis_id"];
+            reply(jsonResponse(profile));
+        });
+    }
+
+private:
+    static HttpResponsePtr upstreamError(const HttpResponsePtr& response) {
+        if (response->statusCode() == k401Unauthorized || response->statusCode() == k403Forbidden) {
+            return errorResponse(k401Unauthorized, "Your session could not be verified. Sign in again.");
+        }
+        return errorResponse(k502BadGateway, "The sign-in service is unavailable. Try again shortly.");
+    }
+
+    void call(const std::string& authorization, HttpMethod method, const std::string& path,
+              const Json::Value& body, Reply callback) const {
+        auto client = HttpClient::newHttpClient(url_);
+        auto request = body.isNull() ? HttpRequest::newHttpRequest() : HttpRequest::newHttpJsonRequest(body);
+        request->setMethod(method);
+        request->setPath(path);
+        request->addHeader("apikey", key_);
+        request->addHeader("Authorization", authorization);
+        if (path == profilePath && method == Post) request->addHeader("Prefer", "return=minimal");
+        client->sendRequest(request, [client, callback = std::move(callback)]
+                            (ReqResult result, const HttpResponsePtr& response) {
+            if (result != ReqResult::Ok || !response) {
+                callback(errorResponse(k502BadGateway, "The sign-in service is unavailable."));
+                return;
+            }
+            callback(response);
+        }, 10);
+    }
+
+    void registerProfile(const std::string& authorization, const std::string& mis, Reply reply) const {
+        call(authorization, Get, "/auth/v1/user", {},
+             [this, authorization, mis, reply = std::move(reply)](const HttpResponsePtr& userResponse) {
+            if (userResponse->statusCode() != k200OK) {
+                reply(upstreamError(userResponse));
+                return;
+            }
+            const auto user = userResponse->getJsonObject();
+            if (!user || !user->isObject() || !(*user)["id"].isString()) {
+                reply(errorResponse(k502BadGateway, "Could not verify your account."));
+                return;
+            }
+            Json::Value profile;
+            profile["user_id"] = (*user)["id"];
+            profile["mis_id"] = mis;
+            call(authorization, Post, profilePath, profile,
+                 [mis, reply](const HttpResponsePtr& created) {
+                if (created->statusCode() == k201Created) {
+                    Json::Value result;
+                    result["mis_id"] = mis;
+                    reply(jsonResponse(result, k201Created));
+                } else if (created->statusCode() == k409Conflict) {
+                    reply(errorResponse(k409Conflict, "This account or MIS ID is already registered. Sign in again or contact the owner."));
+                } else {
+                    reply(upstreamError(created));
+                }
+            });
+        });
+    }
+
+    std::string url_;
+    std::string key_;
+    Json::Value syllabus_;
+};
+
+Json::Value previewLibrary(const Json::Value& syllabus) {
+    Json::Value catalog;
+    catalog["subjects"] = Json::Value(Json::arrayValue);
+    for (const auto& course : syllabus["semester_v"]["courses"]) {
+        if (course[0].asString() != "PCC") continue;
+        Json::Value subject;
+        subject["id"] = course[1];
+        subject["course_code"] = course[1];
+        subject["title"] = course[2];
+        subject["resources"] = Json::Value(Json::arrayValue);
+        catalog["subjects"].append(subject);
+    }
+    return catalog;
+}
+}  // namespace
+
+int main(int argc, char* argv[]) {
+    try {
+        const bool preview = argc == 2 && std::string(argv[1]) == "--preview";
+        if (argc > 1 && !preview) throw std::runtime_error("Usage: university_companion [--preview]");
+
+        const auto url = env("SUPABASE_URL");
+        const auto key = env("SUPABASE_PUBLISHABLE_KEY");
+        if (!preview && (!std::regex_match(url, std::regex(R"(https://[a-z0-9]+\.supabase\.co)"))
+            || key.rfind("sb_publishable_", 0) != 0)) {
+            throw std::runtime_error("Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, or use --preview.");
+        }
+
+        std::ifstream data("data/syllabus.json");
+        Json::Value syllabus;
+        Json::CharReaderBuilder reader;
+        std::string errors;
+        if (!data || !Json::parseFromStream(reader, data, &syllabus, &errors)) {
+            throw std::runtime_error("Run from the project root with data/syllabus.json available.");
+        }
+
+        const auto webRoot = std::filesystem::absolute("web");
+        const auto index = (webRoot / "index.html").string();
+        if (!std::filesystem::exists(index)) throw std::runtime_error("Missing web/index.html.");
+
+        Json::Value config;
+        config["preview"] = preview;
+        if (!preview) {
+            config["supabase_url"] = url;
+            config["publishable_key"] = key;
+        }
+        const StudentApi api(url, key, syllabus);
+        const auto sampleLibrary = previewLibrary(syllabus);
+        app().setDocumentRoot(webRoot.string())
+            .setClientMaxBodySize(4096)
+            .addListener("127.0.0.1", 8080);
+
+        app().registerHandler("/", [index](const HttpRequestPtr&, Reply&& reply) {
+            reply(HttpResponse::newFileResponse(index));
+        }, {Get});
+        app().registerHandler("/api/config", [&config](const HttpRequestPtr&, Reply&& reply) {
+            reply(jsonResponse(config));
+        }, {Get});
+        app().registerHandler("/api/profile", [&api, preview](const HttpRequestPtr& req, Reply&& reply) {
+            if (preview) {
+                reply(errorResponse(k403Forbidden, "Accounts are disabled in the local preview."));
+                return;
+            }
+            api.handle(req, std::move(reply));
+        }, {Get, Post});
+        app().registerHandler("/api/syllabus", [&api, &syllabus, preview](const HttpRequestPtr& req, Reply&& reply) {
+            if (preview) {
+                reply(jsonResponse(syllabus));
+                return;
+            }
+            api.handle(req, std::move(reply));
+        }, {Get});
+        app().registerHandler("/api/library", [&api, &sampleLibrary, preview](const HttpRequestPtr& req, Reply&& reply) {
+            if (preview) {
+                reply(jsonResponse(sampleLibrary));
+                return;
+            }
+            api.handle(req, std::move(reply));
+        }, {Get});
+        app().run();
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

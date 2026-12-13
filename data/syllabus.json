@@ -1,0 +1,37 @@
+{
+  "title": "Third Year · Computer Engineering",
+  "academic_year": "2025–26",
+  "pdf_url": "https://www.coeptech.ac.in/wp-content/uploads/2026/03/CSE_UG_CSE_TY_NEP_Structure_Syllabus_2023-24_batch.pdf",
+  "semester_v": {
+    "credits": 24,
+    "courses": [
+      ["PCC", "CT-25001", "Software Engineering", 3, 0, 2, 1, 4, "30 / 20 / 50", "50 / 50"],
+      ["PCC", "CT-25002", "Database Management Systems", 3, 0, 2, 1, 4, "30 / 20 / 50", "50 / 50"],
+      ["PCC", "CT-25003", "Operating Systems", 3, 0, 2, 1, 4, "30 / 20 / 50", "50 / 50"],
+      ["PEC", "As per course", "Programme Elective-1", 2, 0, 2, 1, 3, "30 / 20 / 50", "50 / 50"],
+      ["OE", "As per course", "Open Elective-3", 2, 0, 0, 1, 2, "30 / 20 / 50", "—"],
+      ["OJT", "CT-25004", "Internship", 0, 0, 2, 0, 1, "—", "100 / —"],
+      ["VSEC", "CT-25005", "Project Stage-1", 0, 0, 4, 0, 2, "—", "100 / —"],
+      ["MDM", "As per course", "Multidisciplinary Minor-2", 3, 0, 2, 1, 4, "30 / 20 / 50", "50 / 50"]
+    ]
+  },
+  "semester_vi": {
+    "credits": 25,
+    "courses": [
+      ["PCC", "CT-25006", "Computer Networks", 3, 0, 2, 1, 4, "30 / 20 / 50", "50 / 50"],
+      ["PCC", "CT-25007", "Design and Analysis of Algorithms", 3, 0, 2, 1, 4, "30 / 20 / 50", "50 / 50"],
+      ["PCC", "CT-25008", "Artificial Intelligence", 3, 0, 2, 1, 4, "30 / 20 / 50", "50 / 50"],
+      ["PEC", "As per course", "Programme Elective-2", 3, 0, 2, 1, 4, "30 / 20 / 50", "50 / 50"],
+      ["RM", "CT-25009", "Research Methodology", 2, 0, 0, 1, 2, "30 / 20 / 50", "—"],
+      ["VSEC", "CT-25010", "Project Stage-2", 0, 0, 4, 0, 2, "—", "100 / —"],
+      ["MDM", "As per course", "Multidisciplinary Minor-3", 3, 0, 2, 1, 4, "30 / 20 / 50", "50 / 50"],
+      ["HSMC", "TBD", "Design Thinking", 1, 0, 0, 1, 1, "CIE: 100", "—"]
+    ],
+    "lateral_entry": {
+      "credits": 27,
+      "additional_courses": [
+        ["PCC", "TBD", "Discrete Structures", 2, 0, 0, 1, 2, "30 / 20 / 50", "—"]
+      ]
+    }
+  }
+}
