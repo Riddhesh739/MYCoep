@@ -126,6 +126,7 @@ public:
 
 private:
     static HttpResponsePtr upstreamError(const HttpResponsePtr& response) {
+        LOG_WARN << "Supabase request returned HTTP " << static_cast<int>(response->statusCode());
         if (response->statusCode() == k401Unauthorized || response->statusCode() == k403Forbidden) {
             return errorResponse(k401Unauthorized, "Your session could not be verified. Sign in again.");
         }
@@ -144,6 +145,7 @@ private:
         client->sendRequest(request, [client, callback = std::move(callback)]
                             (ReqResult result, const HttpResponsePtr& response) {
             if (result != ReqResult::Ok || !response) {
+                LOG_WARN << "Supabase connection failed (Drogon result " << static_cast<int>(result) << ")";
                 callback(errorResponse(k502BadGateway, "The sign-in service is unavailable."));
                 return;
             }

@@ -18,6 +18,7 @@ WORKDIR /app
 COPY --from=build /out/university_companion /app/university_companion
 COPY data/syllabus.json data/syllabus.json
 COPY web/ web/
+RUN install -d -m 700 -o 65532 -g 65532 /app/uploads
 ENV PORT=10000
 EXPOSE 10000
 USER 65532:65532
