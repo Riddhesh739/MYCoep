@@ -190,9 +190,9 @@ This project demonstrates the practical application of C++ beyond traditional co
 |  Authentication Validation              |
 |  Student Profile Management             |
 |  Curriculum API                         |
-|  Library Management                      |
+|  Library Management                     |
 |  Intelligent Resource Matcher           |
-|  Submission Management                   |
+|  Submission Management                  |
 +--------------------+--------------------+
                      |
                      | Supabase API
@@ -794,6 +794,6 @@ Every contribution helps build a better academic ecosystem for students.
 
 ---
 
-### 🎓 Built by a student, for students.
+### 🎓 "By a Student, for the Students"
 
 **One platform. Less searching. More learning.**
