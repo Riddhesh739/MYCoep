@@ -1,6 +1,8 @@
 FROM debian:trixie-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        cmake g++ libdrogon-dev libssl-dev ninja-build \
+        cmake g++ libdrogon-dev libjsoncpp-dev libssl-dev ninja-build pkg-config \
+        libbrotli-dev libc-ares-dev libhiredis-dev libmariadb-dev libpq-dev \
+        libsqlite3-dev libyaml-cpp-dev uuid-dev zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY CMakeLists.txt .
