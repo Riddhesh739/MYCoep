@@ -8,7 +8,7 @@ It simplifies our academic life by bringing curriculum information, study materi
 
 ## 🌐 Live Website
 
-### [Launch AI University Companion](https://mycoep-companion.onrender.com/)
+### [MYCoep AI Companion](https://mycoep-companion.onrender.com/)
 
 Start exploring using your Google account and college MIS ID.
 
