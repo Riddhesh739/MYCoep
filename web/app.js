@@ -1,5 +1,7 @@
 import { initializeLibrary } from "./library.js";
 import { initializeOwnerEditor } from "./owner.js";
+import { initializeContributions, initializeReviewQueue } from "./contributions.js";
+import { initializeAsk } from "./ask.js";
 
 const byId = (id) => document.getElementById(id);
 const pendingKey = "university-companion.pending-mis";
@@ -149,6 +151,7 @@ async function initialize() {
     if (config.preview) {
         showSyllabus(await api("syllabus"), true);
         await initializeLibrary(() => api("library"));
+        initializeAsk((question, subject_id) => api("ask", null, { question, subject_id }));
         return;
     }
 
@@ -184,7 +187,7 @@ async function initialize() {
 
     const profile = await api("profile", data.session);
     const pendingMis = sessionStorage.getItem(pendingKey);
-    if (!profile.mis_id) {
+    if (!profile?.mis_id) {
         try {
             if (!pendingMis) throw new Error("Enter your MIS ID to create your student account.");
             await api("profile", data.session, { mis_id: pendingMis });
@@ -197,17 +200,25 @@ async function initialize() {
     }
     sessionStorage.removeItem(pendingKey);
     showSyllabus(await api("syllabus", data.session), false);
-    const reloadLibrary = await initializeLibrary(async () => {
+    const contribute = initializeContributions(supabase, data.session.user.id);
+    async function sessionForResources() {
         const { data: current, error: sessionError } = await supabase.auth.getSession();
         if (sessionError || !current.session) throw new Error("Sign in again to view resources.");
-        return api("library", current.session);
-    }, async (path) => {
+        return current.session;
+    }
+    async function openResource(path) {
         const { data: file, error: fileError } = await supabase.storage
             .from("study-resources").createSignedUrl(path, 120);
         if (fileError || !file) throw new Error("Could not open this PDF. Reload the library and try again.");
         location.assign(file.signedUrl);
-    });
-    await initializeOwnerEditor(supabase, reloadLibrary);
+    }
+    const reloadLibrary = await initializeLibrary(async () => api("library", await sessionForResources()),
+        openResource, contribute);
+    initializeAsk(async (question, subject_id) => api("ask", await sessionForResources(), { question, subject_id }),
+        openResource, contribute);
+    if (await initializeOwnerEditor(supabase, reloadLibrary)) {
+        initializeReviewQueue(supabase, reloadLibrary);
+    }
 }
 
 initialize().catch((error) => showError(error.message));

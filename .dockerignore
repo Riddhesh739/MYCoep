@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!CMakeLists.txt
+!src/
+!src/**
+!data/
+!data/syllabus.json
+!web/
+!web/**

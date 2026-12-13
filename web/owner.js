@@ -90,6 +90,7 @@ export async function initializeOwnerEditor(client, reloadLibrary) {
         const row = selectedSubject();
         subjectFields.title.value = row?.title ?? "";
         subjectFields.course_code.value = row?.course_code ?? "";
+        subjectFields.semester.value = row?.semester ?? 5;
         subjectFields.display_order.value = row?.display_order ?? 0;
         archiveSubject.hidden = !row;
         archiveSubject.textContent = row?.archived_at ? "Restore subject" : "Archive subject";
@@ -103,8 +104,8 @@ export async function initializeOwnerEditor(client, reloadLibrary) {
     }
 
     async function load(subjectId = "", resourceId = "") {
-        subjects = expect(await client.from("subjects").select("*").eq("semester", 5)
-            .order("display_order").order("title"));
+        subjects = expect(await client.from("subjects").select("*").in("semester", [5, 6])
+            .order("semester").order("display_order").order("title"));
         options(subjectSelect, "Add a subject", subjects);
         subjectSelect.value = subjects.some((item) => item.id === subjectId) ? subjectId : "";
         await showSubject(resourceId);
@@ -143,12 +144,13 @@ export async function initializeOwnerEditor(client, reloadLibrary) {
             if (!title) throw new Error("Enter a subject name.");
             const values = {
                 title, course_code: subjectFields.course_code.value.trim() || null,
-                display_order: Number(subjectFields.display_order.value)
+                display_order: Number(subjectFields.display_order.value),
+                semester: Number(subjectFields.semester.value)
             };
             const row = selectedSubject();
             const id = row?.id ?? subjectId(title);
             if (row) await update("subjects", row, values);
-            else expect(await client.from("subjects").insert({ id, semester: 5, ...values }));
+            else expect(await client.from("subjects").insert({ id, ...values }));
             await refresh(id);
             return "Subject saved.";
         });
@@ -208,4 +210,5 @@ export async function initializeOwnerEditor(client, reloadLibrary) {
         return row.archived_at ? "Resource restored." : "Resource archived.";
     });
     toggle.hidden = false;
+    return true;
 }

@@ -40,22 +40,27 @@ function resourceList(resources, openFile, errorMessage) {
     return list;
 }
 
-function subjectSection(subject, resources, openFile, errorMessage, searching) {
-    const section = element("section");
+function subjectSection(subject, resources, openFile, errorMessage, searching, contribute) {
+    const section = element("details");
     section.className = "subject";
-    section.append(element("h3", subject.title));
-    if (subject.course_code) section.append(element("p", subject.course_code));
+    const summary = element("summary");
+    summary.append(element("strong", subject.title));
+    if (subject.course_code) summary.append(element("span", subject.course_code));
+    section.append(summary);
+    const content = element("div");
+    content.className = "course-content";
+    section.append(content);
 
     const notes = resources.filter((resource) => resource.kind === "note")
         .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
     const papers = resources.filter((resource) => resource.kind === "pyq")
         .sort((a, b) => (b.exam_year ?? 0) - (a.exam_year ?? 0) || a.title.localeCompare(b.title));
 
-    section.append(element("h4", "Notes"), notes.length
+    content.append(element("h4", "Notes"), notes.length
         ? resourceList(notes, openFile, errorMessage)
         : element("p", searching ? "No matching notes." : "No notes available."));
-    section.append(element("h4", "Previous-year question papers"));
-    if (!papers.length) section.append(element("p", searching ? "No matching PYQs." : "No PYQs available."));
+    content.append(element("h4", "Previous-year question papers"));
+    if (!papers.length) content.append(element("p", searching ? "No matching PYQs." : "No PYQs available."));
     const papersByYear = new Map();
     for (const paper of papers) {
         const year = paper.exam_year ?? "Exam year unavailable";
@@ -63,12 +68,20 @@ function subjectSection(subject, resources, openFile, errorMessage, searching) {
         papersByYear.get(year).push(paper);
     }
     for (const [year, group] of papersByYear) {
-        section.append(element("h5", year), resourceList(group, openFile, errorMessage));
+        content.append(element("h5", year), resourceList(group, openFile, errorMessage));
+    }
+    if (contribute) {
+        const button = element("button", "Help your classmates");
+        button.type = "button";
+        button.className = "text-button";
+        button.setAttribute("aria-label", `Help your classmates in ${subject.title}`);
+        button.onclick = () => contribute(subject);
+        content.append(button);
     }
     return section;
 }
 
-export function initializeLibrary(loadCatalog, openFile) {
+export function initializeLibrary(loadCatalog, openFile, contribute) {
     const status = document.getElementById("library-status");
     const retry = document.getElementById("retry-library");
     const controls = document.getElementById("library-controls");
@@ -77,14 +90,13 @@ export function initializeLibrary(loadCatalog, openFile) {
     const results = document.getElementById("library-results");
     const errorMessage = document.getElementById("resource-error");
     let subjects;
+    const expanded = new Set();
 
     function render() {
         const keywords = search.value.trim().toLocaleLowerCase("en-IN").split(/\s+/).filter(Boolean);
         results.replaceChildren();
         let matches = 0;
-        const selected = filter.value;
-        filter.replaceChildren(element("option", "All subjects"));
-        filter.firstElementChild.value = "";
+        const groups = new Map();
         for (const subject of subjects) {
             if (filter.value && filter.value !== subject.id) continue;
             const resources = subject.resources.filter((resource) => {
@@ -93,9 +105,24 @@ export function initializeLibrary(loadCatalog, openFile) {
             });
             if (keywords.length && !resources.length) continue;
             matches += resources.length;
-            results.append(subjectSection(subject, resources, openFile, errorMessage, keywords.length > 0));
+            const number = subject.semester ?? 5;
+            if (!groups.has(number)) {
+                const group = element("section");
+                group.className = "course-group";
+                group.append(element("h3", number === 6 ? "Semester VI" : "Semester V"));
+                groups.set(number, group);
+                results.append(group);
+            }
+            const row = subjectSection(subject, resources, openFile, errorMessage, keywords.length > 0, contribute);
+            row.open = keywords.length > 0 || expanded.has(subject.id);
+            if (!keywords.length) {
+                row.ontoggle = () => {
+                    if (row.open) expanded.add(subject.id);
+                    else expanded.delete(subject.id);
+                };
+            }
+            groups.get(number).append(row);
         }
-        filter.value = subjects.some((subject) => subject.id === selected) ? selected : "";
         if (!results.childElementCount) {
             status.textContent = keywords.length ? "No titles match your search." : "No subjects available.";
         } else if (keywords.length) {
@@ -115,11 +142,16 @@ export function initializeLibrary(loadCatalog, openFile) {
             retry.hidden = false;
             return;
         }
+        const selected = filter.value;
+        const all = element("option", "All subjects");
+        all.value = "";
+        filter.replaceChildren(all);
         for (const subject of subjects) {
-            const option = element("option", subject.title);
+            const option = element("option", `${subject.title} · Semester ${subject.semester === 6 ? "VI" : "V"}`);
             option.value = subject.id;
             filter.append(option);
         }
+        filter.value = subjects.some((subject) => subject.id === selected) ? selected : "";
         controls.hidden = !subjects.length;
         filter.onchange = render;
         search.oninput = render;
