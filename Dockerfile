@@ -1,0 +1,22 @@
+FROM debian:trixie-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        cmake g++ libdrogon-dev libssl-dev ninja-build \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY CMakeLists.txt .
+COPY src/ src/
+RUN cmake -S . -B /out -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build /out --parallel 2
+
+FROM debian:trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates libdrogon1t64 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /out/university_companion /app/university_companion
+COPY data/syllabus.json data/syllabus.json
+COPY web/ web/
+ENV PORT=10000
+EXPOSE 10000
+USER 65532:65532
+CMD ["/app/university_companion"]

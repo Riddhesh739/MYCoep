@@ -1,4 +1,5 @@
 #include <drogon/drogon.h>
+#include "catalog_search.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -33,6 +34,22 @@ HttpResponsePtr errorResponse(HttpStatusCode status, const char* message) {
     return jsonResponse(body, status);
 }
 
+HttpResponsePtr answerQuestion(const HttpRequestPtr& request, const Json::Value& catalog) {
+    const auto body = request->getJsonObject();
+    if (!body || !body->isObject() || !(*body)["question"].isString()) {
+        return errorResponse(k400BadRequest, "Enter a question about a Semester V resource.");
+    }
+    const auto question = (*body)["question"].asString();
+    if (question.size() > 1000 || question.find_first_not_of(" \t\r\n") == std::string::npos) {
+        return errorResponse(k400BadRequest, "Enter a short question about a Semester V resource.");
+    }
+    const auto& subject = (*body)["subject_id"];
+    if (!subject.isNull() && (!subject.isString() || subject.asString().size() > 240)) {
+        return errorResponse(k400BadRequest, "Choose a valid subject.");
+    }
+    return jsonResponse(searchCatalog(catalog, question, subject.asString()));
+}
+
 class StudentApi {
 public:
     StudentApi(std::string url, std::string key, Json::Value syllabus)
@@ -45,7 +62,7 @@ public:
             return;
         }
 
-        if (request->method() == Post) {
+        if (request->path() == "/api/profile" && request->method() == Post) {
             static const std::regex misPattern("^[A-Z0-9-]{3,32}$");
             const auto body = request->getJsonObject();
             if (!body || !body->isObject() || !(*body)["mis_id"].isString()
@@ -57,9 +74,10 @@ public:
             return;
         }
 
-        if (request->path() == "/api/library") {
+        const bool asking = request->path() == "/api/ask";
+        if (asking || request->path() == "/api/library") {
             call(authorization, Post, "/rest/v1/rpc/semester_v_library",
-                 Json::Value(Json::objectValue), [reply = std::move(reply)](const HttpResponsePtr& upstream) {
+                 Json::Value(Json::objectValue), [reply = std::move(reply), asking, request](const HttpResponsePtr& upstream) {
                 if (upstream->statusCode() != k200OK) {
                     if (upstream->statusCode() == k401Unauthorized || upstream->statusCode() == k403Forbidden) {
                         reply(upstreamError(upstream));
@@ -77,7 +95,7 @@ public:
                     reply(errorResponse(k502BadGateway, "Could not load the resource library."));
                     return;
                 }
-                reply(jsonResponse(*catalog));
+                reply(asking ? answerQuestion(request, *catalog) : jsonResponse(*catalog));
             });
             return;
         }
@@ -100,7 +118,7 @@ public:
                     : jsonResponse(syllabus_));
                 return;
             }
-            Json::Value profile;
+            Json::Value profile(Json::objectValue);
             if (!rows->empty()) profile["mis_id"] = (*rows)[0]["mis_id"];
             reply(jsonResponse(profile));
         });
@@ -216,9 +234,21 @@ int main(int argc, char* argv[]) {
         }
         const StudentApi api(url, key, syllabus);
         const auto sampleLibrary = previewLibrary(syllabus);
+        const auto portSetting = preview ? std::string{} : env("PORT");
+        unsigned short port = 8080;
+        if (!portSetting.empty()) {
+            if (!std::regex_match(portSetting, std::regex("[0-9]{1,5}"))) {
+                throw std::runtime_error("PORT must be between 1 and 65535.");
+            }
+            const auto configuredPort = std::stoul(portSetting);
+            if (configuredPort == 0 || configuredPort > 65535) {
+                throw std::runtime_error("PORT must be between 1 and 65535.");
+            }
+            port = static_cast<unsigned short>(configuredPort);
+        }
         app().setDocumentRoot(webRoot.string())
             .setClientMaxBodySize(4096)
-            .addListener("127.0.0.1", 8080);
+            .addListener(portSetting.empty() ? "127.0.0.1" : "0.0.0.0", port);
 
         app().registerHandler("/", [index](const HttpRequestPtr&, Reply&& reply) {
             reply(HttpResponse::newFileResponse(index));
@@ -247,6 +277,13 @@ int main(int argc, char* argv[]) {
             }
             api.handle(req, std::move(reply));
         }, {Get});
+        app().registerHandler("/api/ask", [&api, &sampleLibrary, preview](const HttpRequestPtr& req, Reply&& reply) {
+            if (preview) {
+                reply(answerQuestion(req, sampleLibrary));
+                return;
+            }
+            api.handle(req, std::move(reply));
+        }, {Post});
         app().run();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

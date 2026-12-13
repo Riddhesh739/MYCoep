@@ -27,7 +27,7 @@ cmake --build build/ucrt64
 
 ## Connect Google sign-in
 
-1. Create a Supabase project and apply the three numbered files in `supabase/` in order in its SQL Editor.
+1. Create a Supabase project and apply the numbered files in `supabase/` in order in its SQL Editor.
 2. Create a Google OAuth **Web application** client. Add the Supabase callback URL shown on the Google provider settings page as a Google authorized redirect URI. Enter the Google client ID and secret in Supabase and enable the provider. Use only basic Google sign-in scopes. Disable Email and any other enabled authentication providers for this project.
 3. In Supabase Auth URL Configuration, add `http://localhost:8080/` as an allowed redirect URL. For deployment, use the public HTTPS URL as the site URL and explicitly add it as an allowed redirect. Put a TLS reverse proxy in front of Drogon and keep port 8080 internal.
 4. In PowerShell, set the project URL and the publishable key. The Google secret stays in Supabase.
@@ -61,3 +61,17 @@ insert into public.library_owners (user_id) values ('YOUR-AUTH-USER-UUID');
 ```
 
 The **Edit page** control appears on the Semester V library. Add a subject or select an existing one to edit its name, course code, and order. Select a subject to add a PDF, change resource details, replace the file, or archive or restore an item. Saving a replacement publishes the new file path as one database update. Previous PDFs stay in private storage. The library's student view hides archived items, including every resource under an archived subject.
+
+## Student submissions
+
+**Help your classmates** opens a PDF submission form from an active subject. Students can see the status of their submissions there. In **Pending submissions**, the owner can open the PDF, adjust the title, subject, or exam details, and approve or decline. Approval updates the submission and publishes the resource in one database transaction. Pending and declined files remain private to their submitters and the owner.
+
+## Ask AI
+
+The Semester V library accepts questions such as “Software Engineering endsem PYQ from 2025.” The C++ matcher uses the approved catalog's titles, subject names and codes, resource types, and exam details. It handles common abbreviations and small typos, distinguishes exact from close matches, and can prefill a contribution for a missing resource. The matcher runs locally without a model API or PDF access.
+
+## Hosted pilot
+
+Deploy the repository as a Docker web service. The container listens on the host's `PORT` and serves the site and API from the same origin. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to the test project's values. Use `/api/config` as the health check. The app uses Supabase for persistent data and PDFs.
+
+Add the deployed HTTPS origin with a trailing slash to Supabase Authentication's allowed redirect URLs and set it as the Site URL. Keep the existing localhost redirect for local tests. In Google Cloud's web OAuth client, add the deployed HTTPS origin without a trailing slash under Authorized JavaScript origins. The authorized Google callback remains the Supabase project's `/auth/v1/callback` URL.

@@ -93,3 +93,19 @@ th:nth-child(3), td:nth-child(3) { white-space: normal; min-width: 13rem; }
 .editor-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .editor-actions > label { flex: 1 1 12rem; min-width: 0; }
 #editor-error { color: #842528; }
+dialog {
+    width: min(34rem, calc(100% - 2rem));
+    max-height: calc(100% - 2rem);
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+    padding: 1.25rem;
+    color: inherit;
+    background: #fff;
+}
+dialog::backdrop { background: rgb(20 37 30 / 45%); }
+dialog label { display: grid; gap: .3rem; }
+dialog input, dialog select { width: 100%; min-width: 0; }
+dialog p { margin-block: .5rem; }
+#ask-form { gap: .6rem; }
+#ask-next { display: grid; gap: .6rem; }

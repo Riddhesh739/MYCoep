@@ -40,7 +40,7 @@ function resourceList(resources, openFile, errorMessage) {
     return list;
 }
 
-function subjectSection(subject, resources, openFile, errorMessage, searching) {
+function subjectSection(subject, resources, openFile, errorMessage, searching, contribute) {
     const section = element("section");
     section.className = "subject";
     section.append(element("h3", subject.title));
@@ -65,10 +65,18 @@ function subjectSection(subject, resources, openFile, errorMessage, searching) {
     for (const [year, group] of papersByYear) {
         section.append(element("h5", year), resourceList(group, openFile, errorMessage));
     }
+    if (contribute) {
+        const button = element("button", "Help your classmates");
+        button.type = "button";
+        button.className = "text-button";
+        button.setAttribute("aria-label", `Help your classmates in ${subject.title}`);
+        button.onclick = () => contribute(subject);
+        section.append(button);
+    }
     return section;
 }
 
-export function initializeLibrary(loadCatalog, openFile) {
+export function initializeLibrary(loadCatalog, openFile, contribute) {
     const status = document.getElementById("library-status");
     const retry = document.getElementById("retry-library");
     const controls = document.getElementById("library-controls");
@@ -93,7 +101,7 @@ export function initializeLibrary(loadCatalog, openFile) {
             });
             if (keywords.length && !resources.length) continue;
             matches += resources.length;
-            results.append(subjectSection(subject, resources, openFile, errorMessage, keywords.length > 0));
+            results.append(subjectSection(subject, resources, openFile, errorMessage, keywords.length > 0, contribute));
         }
         filter.value = subjects.some((subject) => subject.id === selected) ? selected : "";
         if (!results.childElementCount) {

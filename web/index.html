@@ -53,8 +53,12 @@
       <section id="resource-library" class="resource-library" aria-labelledby="library-title">
         <div class="section-heading">
           <h2 id="library-title">Semester V resources</h2>
-          <button id="edit-library" class="secondary" type="button" aria-expanded="false"
-                  aria-controls="library-editor" hidden>Edit page</button>
+          <div class="editor-actions">
+            <button id="open-ask" class="secondary" type="button">Ask AI</button>
+            <button id="pending-submissions" class="secondary" type="button" hidden>Pending submissions</button>
+            <button id="edit-library" class="secondary" type="button" aria-expanded="false"
+                    aria-controls="library-editor" hidden>Edit page</button>
+          </div>
         </div>
         <section id="library-editor" class="subject" aria-labelledby="editor-title" hidden>
           <h3 id="editor-title">Edit Semester V resources</h3>
@@ -105,5 +109,71 @@
       </section>
     </section>
   </main>
+  <dialog id="ask-dialog" aria-labelledby="ask-title">
+    <h2 id="ask-title">Ask AI</h2>
+    <p>Search approved Semester V notes and PYQs by title and catalog details.</p>
+    <form id="ask-form">
+      <label for="ask-question">What are you looking for?</label>
+      <input id="ask-question" maxlength="240" required placeholder="Software Engineering endsem PYQ from 2025">
+      <div class="editor-actions">
+        <button type="submit">Search resources</button>
+        <button id="close-ask" class="secondary" type="button">Close</button>
+      </div>
+    </form>
+    <p id="ask-status" role="status"></p>
+    <ul id="ask-results" class="resource-list"></ul>
+    <div id="ask-next" hidden></div>
+  </dialog>
+  <dialog id="contribution-dialog" aria-labelledby="contribution-title">
+    <h2 id="contribution-title">Help your classmates</h2>
+    <p id="contribution-subject"></p>
+    <p>Share a PDF you have permission to upload. It appears in the library after the owner approves it.</p>
+    <p id="contribution-message" role="status"></p>
+    <form id="contribution-form">
+      <label>Title <input name="title" maxlength="200" required></label>
+      <label>Resource type
+        <select name="kind">
+          <option value="note">Notes</option>
+          <option value="pyq">Previous-year question paper</option>
+        </select>
+      </label>
+      <div id="contribution-exam" class="editor-actions" hidden>
+        <label>Exam year <input name="exam_year" type="number" min="1900" max="9999"></label>
+        <label>Exam type <input name="exam_type" maxlength="80"></label>
+      </div>
+      <label>PDF <input name="pdf" type="file" accept="application/pdf,.pdf" required></label>
+      <div class="editor-actions">
+        <button type="submit">Send for review</button>
+        <button id="close-contribution" class="secondary" type="button">Close</button>
+      </div>
+    </form>
+    <h3>Your submissions</h3>
+    <ul id="contribution-history"></ul>
+  </dialog>
+  <dialog id="review-dialog" aria-labelledby="review-title">
+    <h2 id="review-title">Pending submissions</h2>
+    <p id="review-message" role="status"></p>
+    <form id="review-form" hidden>
+      <label>Submission <select id="review-submission"></select></label>
+      <button id="review-pdf" class="secondary" type="button">Open PDF</button>
+      <label>Subject <select name="subject_id" required></select></label>
+      <label>Title <input name="title" maxlength="200" required></label>
+      <label>Resource type
+        <select name="kind">
+          <option value="note">Notes</option>
+          <option value="pyq">Previous-year question paper</option>
+        </select>
+      </label>
+      <div id="review-exam" class="editor-actions" hidden>
+        <label>Exam year <input name="exam_year" type="number" min="1900" max="9999"></label>
+        <label>Exam type <input name="exam_type" maxlength="80"></label>
+      </div>
+      <div class="editor-actions">
+        <button type="submit">Approve and publish</button>
+        <button id="decline-submission" class="secondary" type="button">Decline</button>
+      </div>
+    </form>
+    <button id="close-review" class="secondary" type="button">Close</button>
+  </dialog>
 </body>
 </html>

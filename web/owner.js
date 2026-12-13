@@ -208,4 +208,5 @@ export async function initializeOwnerEditor(client, reloadLibrary) {
         return row.archived_at ? "Resource restored." : "Resource archived.";
     });
     toggle.hidden = false;
+    return true;
 }
