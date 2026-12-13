@@ -773,8 +773,7 @@ The platform is currently in its pilot stage, and academic resource availability
 
 ## 👨‍💻 Developer
 
-**Riddhesh K Randive**
-B.Tech Computer Science and Engineering  
+Riddhesh - B.Tech Computer Science and Engineering  
 COEP Technological University, Pune
 
 Built with the goal of making academic resources more accessible, organized and useful for students while exploring modern C++ backend development, cloud infrastructure and intelligent search systems.
