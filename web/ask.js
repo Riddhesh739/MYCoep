@@ -77,11 +77,11 @@ export function initializeAsk(search, openResource, contribute) {
             const answer = await search(question, subjectId);
             if (attempt !== active || !dialog.open) return;
             if (answer.status === "outside_scope") {
-                status.textContent = "Ask AI currently searches Semester V resources only.";
+                status.textContent = "Ask AI currently searches Semester V and VI resources.";
                 return;
             }
             if (answer.status === "choose_subject") {
-                status.textContent = "Which Semester V subject should I search?";
+                status.textContent = "Which subject should I search?";
                 nextStep(question, answer);
                 return;
             }

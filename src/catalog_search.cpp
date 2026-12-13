@@ -77,18 +77,27 @@ int ordinal(const std::string& word) {
     return 0;
 }
 
-bool outsideSemesterFive(const Tokens& words) {
+int requestedSemester(const Tokens& words) {
+    int semester = 0;
     for (std::size_t i = 0; i < words.size(); ++i) {
         if ((words[i] == "semester" || words[i] == "sem" || words[i] == "year") && i + 1 < words.size()) {
             const auto number = ordinal(words[i + 1]);
-            if (number && number != (words[i] == "year" ? 3 : 5)) return true;
+            if (number && words[i] == "year" && number != 3) return -1;
+            if (number && words[i] != "year") {
+                if ((number != 5 && number != 6) || (semester && semester != number)) return -1;
+                semester = number;
+            }
         }
         if (i + 1 < words.size() && (words[i + 1] == "year" || words[i + 1] == "semester" || words[i + 1] == "sem")) {
             const auto number = ordinal(words[i]);
-            if (number && number != (words[i + 1] == "year" ? 3 : 5)) return true;
+            if (number && words[i + 1] == "year" && number != 3) return -1;
+            if (number && words[i + 1] != "year") {
+                if ((number != 5 && number != 6) || (semester && semester != number)) return -1;
+                semester = number;
+            }
         }
     }
-    return false;
+    return semester;
 }
 
 std::string acronym(const Tokens& words) {
@@ -115,6 +124,7 @@ Json::Value subjectDetails(const Json::Value& subject) {
     Json::Value details;
     details["id"] = subject["id"];
     details["title"] = subject["title"];
+    details["semester"] = subject["semester"];
     return details;
 }
 
@@ -131,7 +141,8 @@ Json::Value searchCatalog(const Json::Value& catalog, const std::string& questio
     Json::Value result;
     result["results"] = Json::Value(Json::arrayValue);
     result["subjects"] = Json::Value(Json::arrayValue);
-    if (outsideSemesterFive(words)) {
+    const auto semester = requestedSemester(words);
+    if (semester < 0) {
         result["status"] = "outside_scope";
         return result;
     }
@@ -141,6 +152,7 @@ Json::Value searchCatalog(const Json::Value& catalog, const std::string& questio
     int topScore = 0;
     bool ambiguous = false;
     for (const auto& item : catalog["subjects"]) {
+        if (semester && item["semester"].asInt() != semester) continue;
         result["subjects"].append(subjectDetails(item));
         if (!selectedSubject.empty() && item["id"].asString() == selectedSubject) selected = &item;
         const auto score = subjectScore(words, item);
@@ -201,6 +213,7 @@ Json::Value searchCatalog(const Json::Value& catalog, const std::string& questio
 
     std::vector<Match> matches;
     for (const auto& item : catalog["subjects"]) {
+        if (semester && item["semester"].asInt() != semester) continue;
         if (subject && subject != &item) continue;
         for (const auto& resource : item["resources"]) {
             const bool sameKind = kind.empty() || resource["kind"].asString() == kind;

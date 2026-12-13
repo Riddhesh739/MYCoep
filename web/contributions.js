@@ -102,7 +102,7 @@ export function initializeContributions(client, userId) {
 
     return (selectedSubject, requested = {}) => {
         subject = selectedSubject;
-        byId("contribution-subject").textContent = `${subject.title} · Semester V`;
+        byId("contribution-subject").textContent = `${subject.title} · Semester ${subject.semester === 6 ? "VI" : "V"}`;
         form.reset();
         if (requested.kind) form.elements.kind.value = requested.kind;
         form.elements.exam_year.value = requested.exam_year ?? "";
@@ -143,7 +143,8 @@ export function initializeReviewQueue(client, reloadLibrary) {
         const [pending, subjects] = await Promise.all([
             client.from("contributions").select("id,subject_id,title,kind,exam_year,exam_type,storage_path")
                 .eq("status", "pending").order("submitted_at"),
-            client.from("subjects").select("id,title").eq("semester", 5).is("archived_at", null).order("title")
+            client.from("subjects").select("id,title,semester").in("semester", [5, 6])
+                .is("archived_at", null).order("semester").order("title")
         ]);
         queue = expect(pending);
         const active = expect(subjects);

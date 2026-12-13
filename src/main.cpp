@@ -88,7 +88,7 @@ public:
 
         const bool asking = request->path() == "/api/ask";
         if (asking || request->path() == "/api/library") {
-            call(authorization, Post, "/rest/v1/rpc/semester_v_library",
+            call(authorization, Post, "/rest/v1/rpc/third_year_library",
                  Json::Value(Json::objectValue), [reply = std::move(reply), asking, request](const HttpResponsePtr& upstream) {
                 if (upstream->statusCode() != k200OK) {
                     if (upstream->statusCode() == k401Unauthorized || upstream->statusCode() == k403Forbidden) {
@@ -238,14 +238,18 @@ private:
 Json::Value previewLibrary(const Json::Value& syllabus) {
     Json::Value catalog;
     catalog["subjects"] = Json::Value(Json::arrayValue);
-    for (const auto& course : syllabus["semester_v"]["courses"]) {
-        if (course[0].asString() != "PCC") continue;
-        Json::Value subject;
-        subject["id"] = course[1];
-        subject["course_code"] = course[1];
-        subject["title"] = course[2];
-        subject["resources"] = Json::Value(Json::arrayValue);
-        catalog["subjects"].append(subject);
+    for (const auto number : {5, 6}) {
+        const auto key = number == 5 ? "semester_v" : "semester_vi";
+        for (const auto& course : syllabus[key]["courses"]) {
+            if (course[0].asString() != "PCC") continue;
+            Json::Value subject;
+            subject["id"] = course[1];
+            subject["course_code"] = course[1];
+            subject["title"] = course[2];
+            subject["semester"] = number;
+            subject["resources"] = Json::Value(Json::arrayValue);
+            catalog["subjects"].append(subject);
+        }
     }
     return catalog;
 }

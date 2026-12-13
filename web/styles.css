@@ -79,6 +79,13 @@ th:nth-child(3), td:nth-child(3) { white-space: normal; min-width: 13rem; }
     padding: 1rem;
 }
 .subject h3, .subject h5 { margin-block: 0; }
+.course-group { display: grid; gap: .55rem; }
+.course-group + .course-group { margin-top: .75rem; }
+.course-group h3 { margin: 0 0 .2rem; }
+.course-group .subject { padding: 0; }
+.course-group summary { min-height: 3rem; }
+.course-group summary span { margin-left: .75rem; font-size: .9rem; }
+.course-content { border-top: 1px solid var(--border); padding: 0 1rem .75rem; }
 .subject h4 { margin-block: 1rem .25rem; }
 .subject p, .resource-list small, #library-status { color: var(--muted); }
 #library-status:not(:empty) { margin-block: .5rem; }

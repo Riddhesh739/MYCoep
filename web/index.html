@@ -52,7 +52,7 @@
       <div id="semesters" class="semesters"></div>
       <section id="resource-library" class="resource-library" aria-labelledby="library-title">
         <div class="section-heading">
-          <h2 id="library-title">Semester V resources</h2>
+          <h2 id="library-title">Course resources</h2>
           <div class="editor-actions">
             <button id="open-ask" class="secondary" type="button">Ask AI</button>
             <button id="pending-submissions" class="secondary" type="button" hidden>Pending submissions</button>
@@ -61,13 +61,16 @@
           </div>
         </div>
         <section id="library-editor" class="subject" aria-labelledby="editor-title" hidden>
-          <h3 id="editor-title">Edit Semester V resources</h3>
+          <h3 id="editor-title">Edit course resources</h3>
           <p id="editor-status" role="status"></p>
           <p id="editor-error" role="alert" hidden></p>
           <form id="subject-editor">
             <label>Subject <select id="edit-subject"></select></label>
             <label>Subject name <input name="title" maxlength="160" required></label>
             <label>Course code <input name="course_code" maxlength="40"></label>
+            <label>Semester
+              <select name="semester"><option value="5">Semester V</option><option value="6">Semester VI</option></select>
+            </label>
             <label>Display order <input name="display_order" type="number" value="0" required></label>
             <div class="editor-actions">
               <button type="submit">Save subject</button>
@@ -111,7 +114,7 @@
   </main>
   <dialog id="ask-dialog" aria-labelledby="ask-title">
     <h2 id="ask-title">Ask AI</h2>
-    <p>Search approved Semester V notes and PYQs by title and catalog details.</p>
+    <p>Search approved Semester V and VI notes and PYQs by title and catalog details.</p>
     <form id="ask-form">
       <label for="ask-question">What are you looking for?</label>
       <input id="ask-question" maxlength="240" required placeholder="Software Engineering endsem PYQ from 2025">
