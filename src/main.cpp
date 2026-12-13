@@ -1,4 +1,6 @@
 #include <drogon/drogon.h>
+#include <curl/curl.h>
+#include <trantor/utils/ConcurrentTaskQueue.h>
 #include "catalog_search.h"
 
 #include <cstdlib>
@@ -6,6 +8,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <memory>
 #include <regex>
 #include <stdexcept>
 #include <string>
@@ -15,6 +18,15 @@ namespace {
 using namespace drogon;
 using Reply = std::function<void(const HttpResponsePtr&)>;
 constexpr auto profilePath = "/rest/v1/student_profiles";
+
+std::size_t receiveBody(char* bytes, std::size_t size, std::size_t count, void* context) {
+    try {
+        static_cast<std::string*>(context)->append(bytes, size * count);
+        return size * count;
+    } catch (...) {
+        return 0;
+    }
+}
 
 std::string env(const char* name) {
     const auto* value = std::getenv(name);
@@ -135,22 +147,56 @@ private:
 
     void call(const std::string& authorization, HttpMethod method, const std::string& path,
               const Json::Value& body, Reply callback) const {
-        auto client = HttpClient::newHttpClient(url_);
-        auto request = body.isNull() ? HttpRequest::newHttpRequest() : HttpRequest::newHttpJsonRequest(body);
-        request->setMethod(method);
-        request->setPath(path);
-        request->addHeader("apikey", key_);
-        request->addHeader("Authorization", authorization);
-        if (path == profilePath && method == Post) request->addHeader("Prefer", "return=minimal");
-        client->sendRequest(request, [client, callback = std::move(callback)]
-                            (ReqResult result, const HttpResponsePtr& response) {
-            if (result != ReqResult::Ok || !response) {
-                LOG_WARN << "Supabase connection failed (Drogon result " << static_cast<int>(result) << ")";
+        if (requests_.getTaskCount() >= 32) {
+            callback(errorResponse(k503ServiceUnavailable, "The sign-in service is busy. Try again shortly."));
+            return;
+        }
+        requests_.runTaskInQueue([this, authorization, method, path, body, callback = std::move(callback)] {
+            std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> client(curl_easy_init(), curl_easy_cleanup);
+            curl_slist* rawHeaders = nullptr;
+            const auto addHeader = [&](const std::string& header) {
+                auto* updated = curl_slist_append(rawHeaders, header.c_str());
+                if (updated) rawHeaders = updated;
+                return updated != nullptr;
+            };
+            const bool headersReady = addHeader("apikey: " + key_) &&
+                addHeader("Authorization: " + authorization) &&
+                (method != Post || addHeader("Content-Type: application/json")) &&
+                (method != Post || path != profilePath || addHeader("Prefer: return=minimal"));
+            std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers(rawHeaders, curl_slist_free_all);
+            if (!headersReady || !client) {
                 callback(errorResponse(k502BadGateway, "The sign-in service is unavailable."));
                 return;
             }
+            const auto url = url_ + path;
+            auto* handle = client.get();
+            std::string received;
+            std::string payload;
+            curl_easy_setopt(handle, CURLOPT_URL, url.c_str());
+            curl_easy_setopt(handle, CURLOPT_HTTPHEADER, headers.get());
+            curl_easy_setopt(handle, CURLOPT_NOSIGNAL, 1L);
+            curl_easy_setopt(handle, CURLOPT_TIMEOUT, 10L);
+            curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, receiveBody);
+            curl_easy_setopt(handle, CURLOPT_WRITEDATA, &received);
+            if (method == Post) {
+                Json::StreamWriterBuilder writer;
+                payload = Json::writeString(writer, body);
+                curl_easy_setopt(handle, CURLOPT_POSTFIELDS, payload.c_str());
+            }
+            const auto result = curl_easy_perform(handle);
+            long status = 0;
+            curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &status);
+            if (result != CURLE_OK || status < 100 || status > 599) {
+                std::cerr << "Supabase HTTPS failure: " << curl_easy_strerror(result) << '\n';
+                callback(errorResponse(k502BadGateway, "The sign-in service is unavailable."));
+                return;
+            }
+            auto response = HttpResponse::newHttpResponse();
+            response->setStatusCode(static_cast<HttpStatusCode>(status));
+            response->setContentTypeCode(CT_APPLICATION_JSON);
+            response->setBody(std::move(received));
             callback(response);
-        }, 10);
+        });
     }
 
     void registerProfile(const std::string& authorization, const std::string& mis, Reply reply) const {
@@ -186,6 +232,7 @@ private:
     std::string url_;
     std::string key_;
     Json::Value syllabus_;
+    mutable trantor::ConcurrentTaskQueue requests_{4, "Supabase"};
 };
 
 Json::Value previewLibrary(const Json::Value& syllabus) {
@@ -206,6 +253,10 @@ Json::Value previewLibrary(const Json::Value& syllabus) {
 
 int main(int argc, char* argv[]) {
     try {
+        if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
+            throw std::runtime_error("Could not initialize the HTTPS client.");
+        }
+        struct CurlCleanup { ~CurlCleanup() { curl_global_cleanup(); } } curlCleanup;
         const bool preview = argc == 2 && std::string(argv[1]) == "--preview";
         if (argc > 1 && !preview) throw std::runtime_error("Usage: university_companion [--preview]");
 
